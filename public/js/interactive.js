@@ -69,7 +69,7 @@ window.YallaInteractive = (function () {
     }
 
     // -------------------------------------------------------------------------
-    // 2. DATABASE-BACKED "BEAT THE COURIER" TRIVIA + 1-PER-CUSTOMER VOUCHER
+    // 2. SERVER-VERIFIED "BEAT THE COURIER" TRIVIA + 1-PER-CUSTOMER VOUCHER
     // -------------------------------------------------------------------------
     function formatEGP(val) {
         const n = Number(val || 0);
@@ -93,78 +93,32 @@ window.YallaInteractive = (function () {
         }
 
         let existingVoucher = res.existingVoucher || null;
-        let completedAttempt = res.attempt || null;
-        const quiz = res.quiz || null;
-        const questions = quiz && Array.isArray(quiz.questions) ? quiz.questions : [];
-        if (!completedAttempt && !questions.length) {
+        let completedAttempt = res.attempt || (existingVoucher ? { completed: true, won: true, score: 3, total: 3 } : null);
+        let quiz = res.quiz || null;
+        if (!completedAttempt && (!quiz || !quiz.questions || !quiz.questions.length)) {
             container.remove();
             return;
         }
 
-        const quizToken = quiz ? quiz.quizToken : null;
-        let qIdx = quiz ? Number(quiz.currentIndex || 0) : questions.length;
-        let score = completedAttempt ? Number(completedAttempt.score || 0) : (quiz ? Number(quiz.score || 0) : 0);
-        const displayBizName = (quiz && quiz.businessName)
-            || (completedAttempt && completedAttempt.businessName)
-            || (res.business && res.business.name)
-            || bizName;
-
+        let qIdx = quiz ? Number(quiz.currentIdx || 0) : 0;
+        let score = quiz ? Number(quiz.score || 0) : (completedAttempt ? Number(completedAttempt.score || 0) : 0);
         let answered = false;
-        let claimedVoucher = null;
-        let claiming = false;
-        let claimAttempted = Boolean(existingVoucher);
-        let claimError = null;
-
-        async function claimRewardVoucher() {
-            if (!completedAttempt || !completedAttempt.won || existingVoucher || claimedVoucher || claiming || claimAttempted) {
-                return;
-            }
-            claiming = true;
-            claimAttempted = true;
-            claimError = null;
-            paint();
-
-            const cRes = await UI.api('/api/interactive/claim-voucher', { method: 'POST', body: {} });
-            claiming = false;
-            if (cRes && cRes.ok && cRes.voucher) {
-                claimedVoucher = cRes.voucher;
-                existingVoucher = cRes.voucher;
-                window.Showcase && window.Showcase.confetti();
-            } else if (cRes && cRes.alreadyClaimed && cRes.voucher) {
-                existingVoucher = cRes.voucher;
-                claimError = cRes.message;
-            } else {
-                claimError = (cRes && cRes.message) || 'Could not issue voucher right now.';
-            }
-            paint();
-        }
+        let newlyClaimedVoucher = null;
+        let voucherMessage = null;
+        const challengeBizName = (quiz && quiz.businessName) || (res.business && res.business.name) || bizName;
 
         function paint() {
             const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
             const accent = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || (isDark ? '#f59e0b' : '#991b1b');
-            const total = completedAttempt ? Number(completedAttempt.total || questions.length || 3) : questions.length;
+            const total = completedAttempt
+                ? Number(completedAttempt.total || 3)
+                : (quiz ? quiz.questions.length : 3);
 
-            if (completedAttempt || qIdx >= questions.length) {
-                if (!completedAttempt) {
-                    completedAttempt = {
-                        completed: true,
-                        won: total > 0 && score === total,
-                        score,
-                        total,
-                        businessName: displayBizName
-                    };
-                }
-
-                const finalScore = Number(completedAttempt.score ?? score);
-                const won = Boolean(completedAttempt.won);
-
-                if (won && !existingVoucher && !claimedVoucher && !claiming && !claimAttempted) {
-                    claimRewardVoucher();
-                    return;
-                }
-
-                const activeVoucher = claimedVoucher || existingVoucher;
-                const isNewlyClaimed = Boolean(claimedVoucher);
+            if (completedAttempt || !quiz || qIdx >= quiz.questions.length) {
+                const finalScore = completedAttempt ? Number(completedAttempt.score ?? score) : score;
+                const won = Boolean(completedAttempt ? completedAttempt.won : (finalScore === total && total > 0));
+                const activeVoucher = newlyClaimedVoucher || existingVoucher;
+                const isNewlyClaimed = Boolean(newlyClaimedVoucher);
                 const voucherValText = activeVoucher
                     ? (activeVoucher.is_percentage ? `${activeVoucher.amount}% OFF` : `${formatEGP(activeVoucher.amount)} OFF`)
                     : '';
@@ -184,9 +138,7 @@ window.YallaInteractive = (function () {
                                     ? `Perfect ${finalScore}/${total}! Your one-time Beat the Courier reward voucher has been added to your account:`
                                     : `You already completed Beat the Courier with a perfect score! Here is your personal reward voucher:`}
                             </div>
-                            ${claiming ? `
-                                <p class="text-muted mt-1">Generating your personal voucher in SQL Server...</p>
-                            ` : activeVoucher ? `
+                            ${activeVoucher ? `
                                 <div class="flex-between" style="margin-top:10px; padding:11px 14px; border-radius:11px; background:var(--primary-soft); border:1px dashed var(--primary); flex-wrap:wrap; gap:10px;">
                                     <div style="min-width:0; word-break:break-word;">
                                         <span style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:var(--text-muted); display:block;">Your Reward Voucher (${voucherValText} • ${UI.escapeHtml(activeVoucher.status || 'Unused')})</span>
@@ -196,7 +148,7 @@ window.YallaInteractive = (function () {
                                     <button type="button" class="btn btn-primary btn-sm" id="yd-copy-voucher" style="flex-shrink:0;">📋 Copy Code</button>
                                 </div>
                             ` : `
-                                <p class="text-muted mt-1">${UI.escapeHtml(claimError || 'Reward voucher could not be issued for this account.')}</p>
+                                <p class="text-muted mt-1">${UI.escapeHtml(voucherMessage || 'Reward voucher could not be issued for this account.')}</p>
                             `}
                         ` : `
                             <div style="margin-top:10px; font-weight:700; font-size:0.94rem;">
@@ -217,14 +169,14 @@ window.YallaInteractive = (function () {
                 return;
             }
 
-            const cur = questions[qIdx];
+            const cur = quiz.questions[qIdx];
             const pct = Math.round((qIdx / total) * 100);
 
             container.innerHTML = `
                 <div class="yd-widget-card" style="max-width:100%; overflow:hidden;">
                     <div class="flex-between" style="flex-wrap:wrap; gap:8px;">
-                        <span class="badge badge-info" style="max-width:100%; white-space:normal;">🛵 Beat the Courier • ${UI.escapeHtml(displayBizName)} Challenge</span>
-                        <span class="text-muted" style="font-size:0.78rem; font-weight:700;">Q${qIdx + 1}/${total} • Score ${score}${qIdx > 0 ? ' (Resumed)' : ''} (One-Shot Challenge — ${total}/${total} wins a Voucher!)</span>
+                        <span class="badge badge-info" style="max-width:100%; white-space:normal;">🛵 Beat the Courier • ${UI.escapeHtml(challengeBizName)} Challenge</span>
+                        <span class="text-muted" style="font-size:0.78rem; font-weight:700;">Q${qIdx + 1}/${total} • Score ${score} (One-Shot Challenge — 3/3 wins a Voucher!)</span>
                     </div>
                     <div style="height:4px; background:var(--border); border-radius:99px; overflow:hidden; margin:10px 0 12px;">
                         <div style="width:${pct}%; height:100%; background:${accent}; transition:width 0.3s ease;"></div>
@@ -246,50 +198,48 @@ window.YallaInteractive = (function () {
                     if (answered) return;
                     answered = true;
                     const chosen = Number(btn.dataset.opt);
-                    const optBtns = Array.from(container.querySelectorAll('.yd-trivia-opt'));
-                    optBtns.forEach(b => { b.disabled = true; });
+                    container.querySelectorAll('.yd-trivia-opt').forEach(b => { b.disabled = true; });
 
-                    const aRes = await UI.api('/api/interactive/quiz-answer', {
+                    const ansRes = await UI.api('/api/interactive/quiz-answer', {
                         method: 'POST',
-                        body: { quizToken, questionIndex: qIdx, optionIndex: chosen }
+                        body: { quizId: quiz.quizId, qIdx, choice: chosen }
                     });
 
-                    if (!aRes || !aRes.ok) {
-                        if (aRes && aRes.alreadyCompleted && aRes.attempt) {
-                            completedAttempt = aRes.attempt;
-                            answered = false;
+                    if (!ansRes || !ansRes.ok) {
+                        answered = false;
+                        UI.toast((ansRes && ansRes.message) || 'Could not submit answer.', 'error');
+                        if (ansRes && ansRes.attempt) {
+                            completedAttempt = ansRes.attempt;
                             paint();
-                            return;
+                        } else {
+                            container.querySelectorAll('.yd-trivia-opt').forEach(b => { b.disabled = false; });
                         }
-                        UI.toast((aRes && aRes.message) || 'Could not submit answer. Refreshing challenge...', 'warning');
-                        container.dataset.ydMounted = '0';
-                        renderCourierChallenge(container, bizName, businessId);
                         return;
                     }
 
-                    const right = Number(aRes.correctOptionIndex);
-                    optBtns.forEach((b, i) => {
+                    score = Number(ansRes.score || 0);
+                    const right = Number(ansRes.rightIdx);
+
+                    container.querySelectorAll('.yd-trivia-opt').forEach((b, i) => {
                         if (i === right) {
                             b.classList.add('correct');
                             b.querySelector('.yd-opt-tag').textContent = '✓';
-                        } else if (i === chosen && !aRes.correct) {
+                        } else if (i === chosen && chosen !== right) {
                             b.classList.add('wrong');
                             b.querySelector('.yd-opt-tag').textContent = '✕';
                         }
                     });
 
-                    score = Number(aRes.score ?? score);
-                    qIdx = Number(aRes.currentIndex ?? (qIdx + 1));
-
                     setTimeout(() => {
-                        if (aRes.completed) {
-                            completedAttempt = aRes.attempt || {
-                                completed: true,
-                                won: Boolean(aRes.won),
-                                score,
-                                total,
-                                businessName: displayBizName
-                            };
+                        qIdx = Number(ansRes.currentIdx);
+                        if (ansRes.finished) {
+                            completedAttempt = ansRes.attempt || { completed: true, won: score === total, score, total };
+                            if (ansRes.voucher) {
+                                newlyClaimedVoucher = ansRes.voucher;
+                                existingVoucher = ansRes.voucher;
+                                window.Showcase && window.Showcase.confetti();
+                            }
+                            if (ansRes.voucherMessage) voucherMessage = ansRes.voucherMessage;
                         }
                         answered = false;
                         paint();

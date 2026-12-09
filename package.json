@@ -1,7 +1,7 @@
 {
-  "name": "local-delivery-marketplace-ms3",
+  "name": "yalladrop",
   "version": "1.0.0",
-  "description": "GUC Databases I Winter 2026 - Milestone 3 Local Business Delivery and Fulfillment Management System",
+  "description": "YallaDrop - Multi-vendor local business delivery and fulfillment platform backed by MS SQL Server and Express",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

@@ -61,10 +61,6 @@ async function run() {
     const zones = await superAdmin.req('GET', '/api/admin/zones');
     assert(zones.status === 200 && zones.data.data.length > 0, 'Zones list loaded');
 
-    const selfTest = await superAdmin.req('POST', '/api/admin/dev/self-test');
-    assert(selfTest.status === 200 && selfTest.data.ok && selfTest.data.data.passed === selfTest.data.data.total,
-        `Super Admin in-app self-test passes (${selfTest.data.data ? `${selfTest.data.data.passed}/${selfTest.data.data.total}` : 'err'})`);
-
     const [zComp, dRev, rIns, mIns] = await Promise.all([
         superAdmin.req('GET', '/api/admin/insights/zones?from_date=2026-01-01&to_date=2026-12-31'),
         superAdmin.req('GET', '/api/admin/insights/revenue?report_date=2026-09-01'),
@@ -116,8 +112,12 @@ async function run() {
     assert(suspendedBiz.status === 404 && !suspendedBiz.data.ok, 'BR-5 enforced: Customer blocked from viewing Suspended business (#6)');
 
     const quizActive = await seedCust.req('GET', '/api/interactive/business-quiz/1');
-    assert(quizActive.status === 200 && quizActive.data.ok && quizActive.data.products.length > 0,
-        'Beat the Courier quiz loads via sp_GetBusinessQuizData for Active business (#1)');
+    assert(quizActive.status === 200 && quizActive.data.ok && quizActive.data.products.length > 0 && (!quizActive.data.quiz || quizActive.data.quiz.questions.every(q => q.ans === undefined)),
+        'Beat the Courier loads via sp_GetBusinessQuizData without leaking answer keys to client');
+
+    const claimBypass = await seedCust.req('POST', '/api/interactive/claim-voucher', {});
+    assert(claimBypass.status === 403 && !claimBypass.data.ok,
+        'Direct POST /api/interactive/claim-voucher without winning quiz is blocked with 403');
 
     const quizSuspended = await seedCust.req('GET', '/api/interactive/business-quiz/6');
     assert(quizSuspended.status === 404 && !quizSuspended.data.ok,
@@ -215,12 +215,12 @@ async function run() {
     assert(badReg12.status === 400 && !badReg12.data.ok,
         'Invalid 12-digit phone rejected cleanly with 400 (no CHAR(11) truncation/500)');
 
-    // 9. Blacklisted Customer login displays clear blacklisted reason (while wrong password still returns exact 401)
+    // 9. Blacklisted Customer login returns exact Table 3.1 message ("Wrong username or password") when login function returns 0
     const blLogin = await guest.req('POST', '/api/auth/login', {
         role: 'Customer', username: 'youssef.amin', password: 'Pass@021'
     });
-    assert(blLogin.status === 403 && blLogin.data.blacklisted === true && /blacklisted/i.test(blLogin.data.message || ''),
-        'Blacklisted customer (youssef.amin) with valid password receives 403 blacklisted message');
+    assert(blLogin.status === 401 && blLogin.data.message === 'Wrong username or password',
+        'Blacklisted customer (youssef.amin) login returns 0 -> exact "Wrong username or password"');
 
     const blWrongPw = await guest.req('POST', '/api/auth/login', {
         role: 'Customer', username: 'youssef.amin', password: 'WrongPassword!'

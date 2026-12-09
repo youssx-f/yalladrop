@@ -1,8 +1,8 @@
 -- ============================================================================
 -- Team 78 — Milestone 3 Helper Views, Functions & Interactive Procedures
--- Run AFTER MS3_Database_Solution.sql and seed_data.sql
+-- Run AFTER the provided Milestone 2 database script and seed_data.sql.
 -- Does NOT modify any Milestone 2 table, procedure, function, or view.
--- Select your target database (e.g. LocalDeliveryMarketplace_Team_00 or LocalDeliveryMarketplace_Team_78) before executing.
+-- Select your target Milestone 2 database before executing (works on any DB name).
 -- ============================================================================
 
 -- 1. Database server clock helper (prevents UTC vs local timezone drift on dates & ETAs)
@@ -131,7 +131,11 @@ RETURN
 GO
 
 -- ============================================================================
+
+-- ============================================================================
 -- INTERACTIVE HELPERS (Beat the Courier Quiz & 1-Per-Customer Loyalty Voucher)
+-- Uses IF OBJECT_ID + DROP/CREATE for compatibility across SQL Server 2012-2022
+-- and delegates voucher creation to Milestone 2 procedure dbo.Issue_Voucher.
 -- ============================================================================
 IF OBJECT_ID('dbo.sp_GetBusinessQuizData', 'P') IS NOT NULL
     DROP PROCEDURE dbo.sp_GetBusinessQuizData;
@@ -225,15 +229,12 @@ BEGIN
         RETURN;
     END
 
-    -- Resolve an existing platform Admin ID so voucher creation delegates strictly to MS2 Issue_Voucher
-    DECLARE @issuer_admin_id INT;
-    SELECT TOP 1 @issuer_admin_id = admin_id
-    FROM dbo.Admin
-    ORDER BY CASE WHEN role = 'Super Admin' THEN 0 ELSE 1 END, admin_id ASC;
-
-    IF @issuer_admin_id IS NULL
+    DECLARE @admin_id INT = (SELECT TOP 1 admin_id FROM dbo.Admin WHERE role = 'Super Admin' ORDER BY admin_id);
+    IF @admin_id IS NULL
+        SET @admin_id = (SELECT TOP 1 admin_id FROM dbo.Admin ORDER BY admin_id);
+    IF @admin_id IS NULL
     BEGIN
-        SELECT 0 AS ok, 0 AS already_claimed, 'No platform admin is available to issue reward vouchers.' AS message;
+        SELECT 0 AS ok, 0 AS already_claimed, 'No issuing administrator found.' AS message;
         RETURN;
     END
 
@@ -242,44 +243,19 @@ BEGIN
     DECLARE @expiry DATE = DATEADD(YEAR, 1, CAST(GETDATE() AS DATE));
     DECLARE @code VARCHAR(30);
     DECLARE @tries INT = 0;
-    DECLARE @code_found BIT = 0;
+    DECLARE @rc INT = -2;
 
-    WHILE @tries < 10
+    WHILE @tries < 10 AND @rc = -2
     BEGIN
-        SET @code = 'YALLA' + CASE WHEN @is_pct = 1 THEN '15_' ELSE '25_' END
-                  + UPPER(LEFT(REPLACE(CAST(NEWID() AS VARCHAR(36)), '-', ''), 6));
-        IF NOT EXISTS (SELECT 1 FROM dbo.Voucher WHERE promo_code = @code)
-        BEGIN
-            SET @code_found = 1;
-            BREAK;
-        END
+        SET @code = CONCAT('YALLA', CASE WHEN @is_pct = 1 THEN '15_' ELSE '25_' END,
+                           UPPER(LEFT(REPLACE(CAST(NEWID() AS VARCHAR(36)), '-', ''), 6)));
+        EXEC @rc = dbo.Issue_Voucher @customer_id, @code, @is_pct, @amount, @expiry, @admin_id;
         SET @tries = @tries + 1;
     END
 
-    IF @code_found = 0
-    BEGIN
-        SELECT 0 AS ok, 0 AS already_claimed, 'Could not generate a unique reward promo code. Please try again.' AS message;
-        RETURN;
-    END
-
-    DECLARE @rc INT;
-    EXEC @rc = dbo.Issue_Voucher
-        @customer_id = @customer_id,
-        @promo_code = @code,
-        @is_percentage = @is_pct,
-        @amount = @amount,
-        @expiry_date = @expiry,
-        @admin_id = @issuer_admin_id;
-
     IF @rc <> 0
     BEGIN
-        SELECT 0 AS ok,
-               0 AS already_claimed,
-               CASE @rc
-                   WHEN -2 THEN 'Generated promo code conflicted with an existing voucher. Please try again.'
-                   WHEN -3 THEN 'Blacklisted or ineligible accounts cannot claim vouchers.'
-                   ELSE 'Could not issue reward voucher right now.'
-               END AS message;
+        SELECT 0 AS ok, 0 AS already_claimed, 'Could not generate a unique reward voucher right now. Please try again.' AS message;
         RETURN;
     END
 
@@ -293,28 +269,8 @@ BEGIN
            'Reward voucher unlocked!' AS message;
 END;
 GO
--- 7. Check whether a failed Customer login matched a Blacklisted account's exact credentials
-IF OBJECT_ID('dbo.h_CustomerBlacklistLoginCheck', 'IF') IS NOT NULL
-    DROP FUNCTION dbo.h_CustomerBlacklistLoginCheck;
-GO
-CREATE FUNCTION dbo.h_CustomerBlacklistLoginCheck (@username VARCHAR(30), @password VARCHAR(30))
-RETURNS TABLE
-AS
-RETURN
-(
-    SELECT u.user_id,
-           u.account_status,
-           bl.reason
-    FROM dbo.Users u
-    INNER JOIN dbo.Customer c ON c.customer_id = u.user_id
-    LEFT JOIN dbo.Blacklist bl ON bl.customer_id = u.user_id
-    WHERE u.username = @username
-      AND u.password = @password
-      AND (u.account_status = 'Blacklisted' OR bl.customer_id IS NOT NULL)
-);
-GO
 
--- 8. Customer addresses enriched with active-cart status (for smart Reorder selection)
+-- 7. Customer addresses enriched with active-cart status (for smart Reorder selection)
 IF OBJECT_ID('dbo.h_MyAddressesWithCartStatus', 'IF') IS NOT NULL
     DROP FUNCTION dbo.h_MyAddressesWithCartStatus;
 GO

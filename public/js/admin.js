@@ -28,12 +28,6 @@ window.AdminView = (function () {
             { id: 'riders', label: 'Rider Performance', icon: '🛵' },
             { id: 'market', label: 'Market Insights', icon: '🏆' }
         );
-        if (isSuper) {
-            items.push(
-                { section: 'Testing' },
-                { id: 'demo-tools', label: 'Demo & Self-Test', icon: '🧪' }
-            );
-        }
         return items;
     }
 
@@ -52,7 +46,6 @@ window.AdminView = (function () {
             case 'revenue': return renderDailyRevenue(container);
             case 'riders': return renderRiderInsights(container);
             case 'market': return renderMarketInsights(container);
-            case 'demo-tools': return renderDemoTools(container, user);
             default: return renderDashboard(container, user);
         }
     }
@@ -1105,154 +1098,6 @@ window.AdminView = (function () {
                 options: UI.chartOptions({ indexAxis: 'y', legend: false })
             }));
         }
-    }
-
-    // Super Admin Demo Tools: Live Milestone 3 Self-Test Runner & Clean Seed Reset
-    async function renderDemoTools(container, user) {
-        if (user.adminRole !== 'Super Admin') {
-            container.innerHTML = `<div class="alert alert-danger">Only Super Admins can access Demo & Self-Test tools.</div>`;
-            return;
-        }
-        container.innerHTML = `
-            <div class="grid grid-2" style="align-items:start;">
-                <div class="card">
-                    <h2 class="card-title mb-1">🧪 Milestone 3 Live Self-Test Runner</h2>
-                    <p class="card-subtitle mb-2">Runs non-destructive checks across all Milestone 2 & 3 views, functions, login validation, Zone Admin scope, masked cards, and helpers.</p>
-                    <button class="btn btn-primary" id="btn-run-selftest">▶ Run All Checks Now</button>
-                    <div id="selftest-output" class="mt-2"></div>
-                </div>
-
-                <div class="card">
-                    <h2 class="card-title mb-1">🔄 Reset Demo Seed Data</h2>
-                    <p class="card-subtitle mb-2">Restore <code>LocalDeliveryMarketplace_Team_78</code> back to the exact original Milestone 2 <code>seed_data.sql</code> state after testing orders, suspensions, or blacklists.</p>
-                    <div class="alert alert-warning" style="font-size:0.84rem;">
-                        Uses official Milestone 2 procedures <code>dropAllTables</code> and <code>createAllTables</code>, then re-inserts <code>seed_data.sql</code>.
-                    </div>
-                    <button class="btn btn-danger mt-1" id="btn-reset-seed">⚠️ Reset Database to Seed Data</button>
-                </div>
-            </div>
-        `;
-
-        container.querySelector('#btn-run-selftest').onclick = async () => {
-            const btn = container.querySelector('#btn-run-selftest');
-            const out = container.querySelector('#selftest-output');
-            btn.disabled = true;
-            btn.textContent = 'Running checks...';
-            out.innerHTML = `<div class="text-muted">Querying SQL Server...</div>`;
-            const r = await UI.api('/api/admin/dev/self-test', { method: 'POST' });
-            btn.disabled = false;
-            btn.textContent = '▶ Run All Checks Now';
-            if (!r.ok) {
-                out.innerHTML = `<div class="alert alert-danger">${UI.escapeHtml(r.message)}</div>`;
-                return;
-            }
-            const { passed, total, checks } = r.data;
-            out.innerHTML = `
-                <div class="alert ${passed === total ? 'alert-success' : 'alert-danger'} mb-2">
-                    <strong>${passed === total ? '✓ All Checks Passed' : '⚠️ Some Checks Failed'}: ${passed} / ${total}</strong>
-                </div>
-                <div class="table-wrap">
-                    <table>
-                        <thead><tr><th>Section</th><th>Check</th><th>Result</th><th>Details</th></tr></thead>
-                        <tbody>
-                            ${checks.map(c => `
-                                <tr>
-                                    <td><span class="badge badge-neutral">${UI.escapeHtml(c.section)}</span></td>
-                                    <td><strong>${UI.escapeHtml(c.name)}</strong></td>
-                                    <td>${c.ok ? `<span class="badge badge-success">PASS (${c.ms}ms)</span>` : `<span class="badge badge-danger">FAIL</span>`}</td>
-                                    <td class="text-muted" style="font-size:0.82rem;">${UI.escapeHtml(c.detail)}</td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
-                </div>
-            `;
-        };
-
-        container.querySelector('#btn-reset-seed').onclick = async () => {
-            const ok = await UI.confirm({
-                title: 'Reset Database to Original Seed Data?',
-                message: 'Are you sure you want to wipe all test orders, registrations, and changes and restore seed_data.sql?',
-                consequences: 'This cannot be undone. All tables will be dropped, recreated via createAllTables, and re-populated with the exact original Milestone 2 seed_data.sql rows.',
-                confirmText: 'Yes, Reset Seed Data',
-                danger: true
-            });
-            if (!ok) return;
-            const btn = container.querySelector('#btn-reset-seed');
-            btn.disabled = true;
-            btn.textContent = 'Resetting...';
-            const r = await UI.api('/api/admin/dev/reset-seed', { method: 'POST' });
-            if (r.ok) { Object.keys(localStorage).forEach(k => { if (k.startsWith('yd_courier_attempt_v1_')) localStorage.removeItem(k); }); }
-            btn.disabled = false;
-            btn.textContent = '⚠️ Reset Database to Seed Data';
-            UI.toast(r.message, r.ok ? 'success' : 'error');
-        };
-    }
-
-    // 3.3.f: Market Insights
-    async function renderMarketInsights(container) {
-        const res = await UI.api('/api/admin/insights/market');
-        if (!res.ok) { container.innerHTML = `<div class="alert alert-danger">${UI.escapeHtml(res.message)}</div>`; UI.toast(res.message, 'error'); return; }
-        const { topProducts, businessRatings } = res.data;
-        const maxUnits = topProducts.reduce((m, p) => Math.max(m, Number(p.units_sold || 0)), 0) || 1;
-
-        container.innerHTML = `
-            <div class="grid-tables-2">
-                <div class="card">
-                    <h3 class="card-title mb-2">🔥 Top 10 Selling Products</h3>
-                    ${topProducts.length === 0 ? `<div class="empty-state">No product sales recorded yet.</div>` : `
-                        <div class="table-wrap">
-                            <table>
-                                <thead><tr><th>Product</th><th>Business</th><th>Units Sold</th><th>Revenue</th></tr></thead>
-                                <tbody>
-                                    ${topProducts.map(p => {
-                                        const sharePct = Math.round((Number(p.units_sold || 0) / maxUnits) * 100);
-                                        return `
-                                            <tr>
-                                                <td>
-                                                    <strong>${UI.escapeHtml(p.product_name)}</strong>
-                                                    <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${sharePct}%;"></div></div>
-                                                </td>
-                                                <td>${UI.escapeHtml(p.business_name)} <span class="text-muted">(${UI.escapeHtml(p.business_type)})</span></td>
-                                                <td>${p.units_sold}</td>
-                                                <td><strong>${UI.fmtMoney(p.total_revenue)}</strong></td>
-                                            </tr>
-                                        `;
-                                    }).join('')}
-                                </tbody>
-                            </table>
-                        </div>
-                    `}
-                </div>
-
-                <div class="card">
-                    <h3 class="card-title mb-2">⭐ Business Ratings Overview</h3>
-                    <div class="table-wrap">
-                        <table>
-                            <thead><tr><th>Business</th><th>Avg Rating</th><th>Reviews</th><th>Sentiment</th></tr></thead>
-                            <tbody>
-                                ${businessRatings.map(b => {
-                                    const avgFmt = UI.fmtRating(b.avg_rating);
-                                    const avg = avgFmt != null ? Number(avgFmt) : null;
-                                    const tag = avg === null ? '<span class="badge badge-neutral">Unrated</span>'
-                                        : avg >= 4.2 ? '<span class="badge badge-success">Customer Favorite</span>'
-                                        : avg < 3.0 ? '<span class="badge badge-danger">Low Rated</span>'
-                                        : '<span class="badge badge-info">Average</span>';
-                                    return `
-                                        <tr>
-                                            <td><strong>${UI.escapeHtml(b.business_name)}</strong></td>
-                                            <td>${avgFmt != null ? `${avgFmt} ★` : '—'}</td>
-                                            <td>${b.ratings_count}</td>
-                                            <td>${tag}</td>
-                                        </tr>
-                                    `;
-                                }).join('')}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        `;
     }
 
     return { getNavItems, renderPage };

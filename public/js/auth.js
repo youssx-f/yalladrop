@@ -4,38 +4,6 @@ window.AuthView = (function () {
     let zones = [];
     let simStep = 0;
 
-    // TEMPORARY TESTING HELPER: Set to false before final submission to hide 1-click seed quick-fill presets
-    const SHOW_TEMP_SEED_PRESETS = true;
-
-    const SEED_ACCOUNTS = {
-        Customer: [
-            { label: 'Ahmed (Active • EGP 500)', username: 'ahmed.salem', password: 'Pass@017' },
-            { label: 'Sara (Order #7 • Susp. Fav)', username: 'sara.mostafa', password: 'Pass@018' },
-            { label: 'Omar (Zamalek)', username: 'omar.khaled', password: 'Pass@019' },
-            { label: 'Nour (Unavail Cart Item)', username: 'nour.tamer', password: 'Pass@022' },
-            { label: 'Youssef (Blacklisted)', username: 'youssef.amin', password: 'Pass@021' }
-        ],
-        Partner: [
-            { label: 'Tarek (Active • Koshary)', username: 'tarek.fouad', password: 'Pass@004' },
-            { label: 'Dina (Pending • Zamalek)', username: 'dina.fathy', password: 'Pass@008' },
-            { label: 'Rania (Suspended)', username: 'rania.ezz', password: 'Pass@009' },
-            { label: 'Nabil (Rejected • Re-Submit)', username: 'nabil.fares', password: 'Pass@024' },
-            { label: 'Mai (No Business Yet)', username: 'mai.lotfy', password: 'Pass@011' }
-        ],
-        Rider: [
-            { label: 'Ali (Online • Maadi)', username: 'ali.ibrahim', password: 'Pass@012' },
-            { label: 'Mostafa (Online • Maadi)', username: 'mostafa.kamal', password: 'Pass@013' },
-            { label: 'Yehia (Offline • Maadi)', username: 'yehia.saad', password: 'Pass@014' },
-            { label: 'Ziad (Online • Zamalek)', username: 'ziad.nabil', password: 'Pass@015' },
-            { label: 'Fady (Online • New Cairo)', username: 'fady.ramzy', password: 'Pass@016' }
-        ],
-        Admin: [
-            { label: 'Mona (Super Admin)', username: 'mona.hassan', password: 'Pass@001' },
-            { label: 'Karim (Maadi Admin)', username: 'karim.adel', password: 'Pass@002' },
-            { label: 'Hana (Zamalek Admin)', username: 'hana.samir', password: 'Pass@003' }
-        ]
-    };
-
     const BRAND_LOGO_SVG = `
         <svg class="brand-logo-svg" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <rect width="40" height="40" rx="11" fill="#111114"/>
@@ -277,23 +245,7 @@ window.AuthView = (function () {
     }
 
     function renderLoginForm(area) {
-        const presets = SEED_ACCOUNTS[role] || [];
-        const tempDrawerHtml = (SHOW_TEMP_SEED_PRESETS && presets.length) ? `
-            <details class="seed-drawer">
-                <summary>
-                    <span>⚡ Temp Seed Quick-Login (${presets.length} ${UI.escapeHtml(role)} Accounts)</span>
-                    <span class="badge badge-neutral">1-Click Fill</span>
-                </summary>
-                <div class="seed-drawer-body">
-                    ${presets.map((p, i) => `
-                        <button type="button" class="btn btn-accent btn-sm" data-seed-idx="${i}">⚡ ${UI.escapeHtml(p.label)}</button>
-                    `).join('')}
-                </div>
-            </details>
-        ` : '';
-
         area.innerHTML = `
-            ${tempDrawerHtml}
 
             <form id="login-form" class="form-grid">
                 <div id="login-error-banner" class="login-inline-error hidden" role="alert">
@@ -343,17 +295,6 @@ window.AuthView = (function () {
         area.querySelector('#login-username').addEventListener('input', clearLoginError);
         area.querySelector('#login-password').addEventListener('input', clearLoginError);
 
-        area.querySelectorAll('[data-seed-idx]').forEach(btn => {
-            btn.onclick = () => {
-                clearLoginError();
-                const p = presets[Number(btn.dataset.seedIdx)];
-                if (!p) return;
-                area.querySelector('#login-username').value = p.username;
-                area.querySelector('#login-password').value = p.password;
-                UI.toast(`Filled ${p.label} (${p.username}).`, 'info');
-            };
-        });
-
         area.querySelector('#login-form').onsubmit = async (e) => {
             e.preventDefault();
             clearLoginError();
@@ -382,11 +323,6 @@ window.AuthView = (function () {
         ).join('');
 
         area.innerHTML = `
-            <div class="temp-demo-box">
-                <span><strong>Quick Fill:</strong> Populate valid unique ${UI.escapeHtml(role)} details</span>
-                <button type="button" class="btn btn-accent btn-sm" id="btn-temp-reg">Auto-Fill Form</button>
-            </div>
-
             <form id="reg-form" class="form-grid">
                 <div class="form-row-3">
                     <div class="field"><label>First Name *</label><input name="first_name" required maxlength="30" placeholder="Omar" /></div>
@@ -438,26 +374,6 @@ window.AuthView = (function () {
             </form>
         `;
         UI.bindPasswordToggles(area);
-
-        area.querySelector('#btn-temp-reg').onclick = () => {
-            const f = area.querySelector('#reg-form');
-            const s = String(Date.now()).slice(-5) + String(Math.floor(10 + Math.random() * 89));
-            f.first_name.value = role === 'Customer' ? 'Youssef' : role === 'Partner' ? 'Salma' : 'Tarek';
-            f.middle_name.value = '';
-            f.last_name.value = `User${s.slice(-3)}`;
-            f.username.value = `${role.toLowerCase()}_${s}`;
-            f.password.value = `Pass@${s.slice(-4)}`;
-            f.email.value = `${role.toLowerCase()}_${s}@example.com`;
-            f.phone.value = `011${s.padEnd(8, '2').slice(0, 8)}`;
-            f.dob.value = '2001-06-15';
-            if (role === 'Rider') {
-                f.vehicle_type.value = 'Motorcycle';
-                f.plate_no.value = `EG-${s.slice(-5)}`;
-                f.license_no.value = `DL-${s}`;
-                if (zones.length) f.zone_id.value = zones[0].zone_id;
-            }
-            UI.toast('Filled valid registration info!', 'info');
-        };
 
         area.querySelector('#reg-form').onsubmit = async (e) => {
             e.preventDefault();

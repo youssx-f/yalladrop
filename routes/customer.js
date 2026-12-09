@@ -26,7 +26,7 @@ router.get('/home', async (req, res) => {
             pool.request().input('customer_id', sql.Int, customerId).query('SELECT * FROM dbo.h_MyFavoriteBusinesses(@customer_id)'),
             pool.request().input('customer_id', sql.Int, customerId).query('SELECT dbo.h_MyActiveCart(@customer_id) AS cart_id'),
             pool.request().query('SELECT * FROM h_ZoneList ORDER BY zone_name'),
-            pool.request().query("SELECT zone_name, COUNT(*) AS business_count FROM allBusinessProfiles WHERE status = 'Active' GROUP BY zone_name")
+            pool.request().query('SELECT zone_id, zone_name, business_count FROM BusinessesPerZone')
         ]);
 
         const profile = profRes.recordset[0] || {};
@@ -80,8 +80,7 @@ router.get('/addresses', async (req, res) => {
         const pool = await getPool();
         const [addrRes, zoneRes] = await Promise.all([
             pool.request().input('customer_id', sql.Int, req.session.user.userId).query('SELECT * FROM dbo.h_MyAddresses(@customer_id) ORDER BY is_active DESC, address_id ASC'),
-            pool.request().query('SELECT * FROM h_ZoneList ORDER BY zone_name'),
-            pool.request().query("SELECT zone_name, COUNT(*) AS business_count FROM allBusinessProfiles WHERE status = 'Active' GROUP BY zone_name")
+            pool.request().query('SELECT * FROM h_ZoneList ORDER BY zone_name')
         ]);
         res.json({ ok: true, data: { addresses: addrRes.recordset, zones: zoneRes.recordset } });
     } catch (err) {

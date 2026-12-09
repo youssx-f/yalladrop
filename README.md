@@ -1,6 +1,6 @@
 # YallaDrop
 
-Multi-vendor local delivery and fulfillment web application built with **MS SQL Server (T-SQL)**, **Node.js**, **Express**, and **Chart.js** as a 5-person team project for GUC Databases I (Team Lead).
+Multi-vendor local delivery and fulfillment web application built with **MS SQL Server (T-SQL)**, **Node.js**, **Express**, and **Chart.js** (5-person team, Team Lead).
 
 ## What's Inside
 
@@ -13,12 +13,12 @@ Multi-vendor local delivery and fulfillment web application built with **MS SQL 
 - **Frontend (`public/`):**
   - Role dashboards with Light/Dark Chart.js admin charts (zone comparison, daily revenue, rider stats), Cairo zone view, split-cart checkout, and a loyalty-quiz feature.
 - **Automated Tests (`test/verify_all.js`):**
-  - 38 end-to-end API and spec compliance checks runnable with `npm test`.
+  - 38 end-to-end API and workflow integration checks runnable with `npm test`.
 
 ## Setup & Run
 
 1. In SQL Server Management Studio (SSMS) or `sqlcmd`, run `MS3_Database_Solution.sql`, then `seed_data.sql`, then `Team_78.sql` (`LocalDeliveryMarketplace_Team_78` or `LocalDeliveryMarketplace_Team_00`).
-2. Copy `.env.example` to `.env` and fill in your SQL Server connection details.
+2. Copy `.env.example` to `.env` (defaults to local Windows Authentication on `SQLEXPRESS`; SQL Server Auth options are included commented out).
 3. Install dependencies and start the server:
    ```bash
    npm install

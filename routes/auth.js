@@ -52,21 +52,6 @@ router.post('/login', async (req, res) => {
 
         const isValid = valRes.recordset[0] && Boolean(valRes.recordset[0].is_valid);
         if (!isValid) {
-            if (role === 'Customer') {
-                const blRes = await pool.request()
-                    .input('username', sql.VarChar(30), username.trim())
-                    .input('password', sql.VarChar(30), String(password))
-                    .query('SELECT TOP 1 * FROM dbo.h_CustomerBlacklistLoginCheck(@username, @password)');
-                const blRow = blRes.recordset && blRes.recordset[0];
-                if (blRow) {
-                    const reasonText = blRow.reason ? ` Reason: ${blRow.reason}` : '';
-                    return res.status(403).json({
-                        ok: false,
-                        blacklisted: true,
-                        message: `Your account has been blacklisted and cannot sign in.${reasonText}`
-                    });
-                }
-            }
             return res.status(401).json({ ok: false, message: 'Wrong username or password' });
         }
 
