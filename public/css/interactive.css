@@ -1,0 +1,168 @@
+.yd-widget-card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    box-shadow: var(--shadow-sm);
+}
+
+.yd-status-humor {
+    padding: 9px 14px;
+    border-radius: 10px;
+    background: var(--primary-soft);
+    border-left: 3px solid var(--primary);
+    color: var(--text);
+    font-size: 0.84rem;
+    font-weight: 600;
+    margin: 8px 0 10px;
+}
+
+.yd-trivia-opt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.yd-trivia-opt:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+}
+
+.yd-trivia-opt.correct {
+    border-color: var(--success);
+    background: var(--success-soft);
+    color: var(--success);
+}
+
+.yd-trivia-opt.wrong {
+    border-color: var(--danger);
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+/* Delivery & Order Progress Stepper (3.4.f & 3.6.c) */
+.stepper {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 14px 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+}
+
+.step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    min-width: 68px;
+    text-align: center;
+}
+
+.step-dot {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 800;
+    transition: all 0.2s ease;
+}
+
+.step.done .step-dot,
+.step.completed .step-dot {
+    background: var(--success);
+    border-color: var(--success);
+    color: #ffffff;
+}
+
+@keyframes ydStepPulse {
+    0%, 100% { box-shadow: 0 0 0 3px var(--primary-soft); }
+    50% { box-shadow: 0 0 0 6px var(--primary-soft); }
+}
+
+.step.active .step-dot,
+.step.current .step-dot {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+    box-shadow: 0 0 0 3px var(--primary-soft);
+    animation: ydStepPulse 2.2s ease-in-out infinite;
+}
+
+.step.done,
+.step.completed,
+.step.active,
+.step.current {
+    color: var(--text);
+}
+
+.step-line {
+    flex: 1;
+    height: 3px;
+    border-radius: 99px;
+    background: var(--border);
+}
+
+.step-line.done,
+.step-line.completed {
+    background: var(--success);
+}
+
+/* Login inline error & field shake states (3.1.a) */
+.login-inline-error {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 13px;
+    border-radius: 10px;
+    background: var(--danger-soft, rgba(220, 38, 38, 0.12));
+    border: 1px solid var(--danger, #dc2626);
+    color: var(--danger, #dc2626);
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+
+.login-inline-error.hidden {
+    display: none;
+}
+
+.field.field-error input {
+    border-color: var(--danger, #dc2626);
+    box-shadow: 0 0 0 3px var(--danger-soft, rgba(220, 38, 38, 0.14));
+}
+
+@keyframes ydBlinkTwice {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-4px); }
+    40% { transform: translateX(4px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(3px); }
+}
+
+.blink-twice {
+    animation: ydBlinkTwice 0.35s ease;
+}
